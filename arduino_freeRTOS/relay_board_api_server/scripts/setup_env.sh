@@ -67,7 +67,7 @@ if command -v arduino-cli >/dev/null 2>&1; then
     fi
   fi
 
-  for lib in "ArduinoJson"; do
+  for lib in "ArduinoJson" "DHT sensor library"; do
     if arduino-cli lib list 2>/dev/null | grep -qi "^$lib"; then
       ok "library $lib installed"
     else

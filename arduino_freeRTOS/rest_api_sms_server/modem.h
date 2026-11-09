@@ -1,31 +1,32 @@
-// Please select the corresponding model
+#pragma once
 
-#define SIM800L_IP5306_VERSION_20190610
-// #define SIM800L_AXP192_VERSION_20200327
-// #define SIM800C_AXP192_VERSION_20200609
-// #define SIM800L_IP5306_VERSION_20200811
+#include <Arduino.h>
 
-// Define the serial console for debug prints, if needed
-#define DUMP_AT_COMMANDS
-#define TINY_GSM_DEBUG SerialMon
+struct ModemStats {
+    uint32_t queued;
+    uint32_t sent;
+    uint32_t failed;
+};
 
-#include "utilities.h"
+// The board's LED. The pin and polarity depend on the board model selected in modem.cpp.
+void boardLedBegin();
+void boardLedWrite(bool on);
 
-// Set serial for debug console (to the Serial Monitor, default speed 115200)
-#define SerialMon Serial
-// Set serial for AT commands (to the module)
-#define SerialAT Serial1
+// Power up the modem and start the task that owns it. Call once from setup().
+void modemBegin();
 
-// Configure TinyGSM library
-#define TINY_GSM_MODEM_SIM800   // Modem is SIM800
-#define TINY_GSM_RX_BUFFER 1024 // Set RX buffer to 1Kb
+// True for an optional + and 3 to 15 digits. The number goes into an AT
+// command, so nothing else is allowed.
+bool modemIsValidNumber(const char *number);
 
-#include <TinyGsmClient.h>
+// Queue "Hello from <IMEI>" for a phone number and return at once, without
+// waiting for the modem. Returns false if the queue is full.
+bool modemQueueHello(const char *phoneNumber);
 
-#ifdef DUMP_AT_COMMANDS
-#include <StreamDebugger.h>
-StreamDebugger debugger(SerialAT, SerialMon);
-TinyGsm modem(debugger);
-#else
-TinyGsm modem(SerialAT);
-#endif
+// Queue an SMS with any text (up to SMS_TEXT_MAX characters, longer is cut).
+// Returns false if the queue is full.
+static const size_t SMS_TEXT_MAX = 160;
+bool modemQueueSms(const char *phoneNumber, const char *text);
+
+// Counts since boot, safe to read from any task.
+ModemStats modemStats();

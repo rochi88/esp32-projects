@@ -10,12 +10,16 @@
 
 #include "secrets.h" // add WLAN Credentials in here.
 
+#include "link.h"   // ESP-NOW link to rest_api_sms_server (shared file)
+#include "sensor.h" // DHT22 temperature / humidity (shared file)
+
 // Pin assignment (see README.md)
 #define PIN_RELAY1 32
 #define PIN_RELAY2 33
 #define PIN_RELAY3 25
 #define PIN_RELAY4 26
 #define PIN_LED    23
+#define PIN_SENSOR 27 // DHT22 / AM2302 data
 
 // Most ESP32 4-relay boards drive the relay through a transistor (active HIGH).
 // Set to LOW if your relays click on when the pin is pulled low.
@@ -28,6 +32,7 @@ const uint8_t relayPins[RELAY_COUNT] = {PIN_RELAY1, PIN_RELAY2, PIN_RELAY3, PIN_
 bool relayState[RELAY_COUNT] = {false, false, false, false};
 TimerHandle_t pulseTimers[RELAY_COUNT];
 SemaphoreHandle_t relayMutex;
+TaskHandle_t linkTaskHandle = NULL; // woken on every relay change to report it
 
 WebServer server(80);
 
@@ -46,6 +51,13 @@ void set_relay(uint8_t index, bool on)
     xSemaphoreGive(relayMutex);
 
     Serial.printf("Relay %d -> %s\n", index + 1, on ? "ON" : "OFF");
+
+    // Called from the HTTP loop, the link task and the timer task: all tasks,
+    // so a plain notify is safe.
+    if (linkTaskHandle != NULL)
+    {
+        xTaskNotifyGive(linkTaskHandle);
+    }
 }
 
 bool get_relay(uint8_t index)
@@ -54,6 +66,17 @@ bool get_relay(uint8_t index)
     bool on = relayState[index];
     xSemaphoreGive(relayMutex);
     return on;
+}
+
+uint8_t relay_mask()
+{
+    uint8_t mask = 0;
+    for (uint8_t i = 0; i < RELAY_COUNT; i++)
+    {
+        if (get_relay(i))
+            mask |= 1 << i;
+    }
+    return mask;
 }
 
 // One-shot timer callback: turns the relay back off after a pulse
@@ -172,6 +195,75 @@ bool apply_state(uint8_t index, JsonVariant state)
 }
 
 // ---------------------------------------------------------------------------
+// ESP-NOW link to rest_api_sms_server
+// ---------------------------------------------------------------------------
+
+void apply_link_command(const LinkCommand &command)
+{
+    if (command.relay > RELAY_COUNT)
+    {
+        Serial.printf("ESP-NOW: ignoring command for relay %d\n", command.relay);
+        return;
+    }
+    if (command.action == LINK_PULSE && (command.pulseMs == 0 || command.pulseMs > PULSE_MAX_MS))
+    {
+        Serial.printf("ESP-NOW: ignoring pulse of %u ms\n", (unsigned)command.pulseMs);
+        return;
+    }
+
+    uint8_t first = command.relay == 0 ? 0 : command.relay - 1;
+    uint8_t last = command.relay == 0 ? RELAY_COUNT - 1 : command.relay - 1;
+    for (uint8_t i = first; i <= last; i++)
+    {
+        switch (command.action)
+        {
+        case LINK_OFF:
+            cancel_pulse(i);
+            set_relay(i, false);
+            break;
+        case LINK_ON:
+            cancel_pulse(i);
+            set_relay(i, true);
+            break;
+        case LINK_TOGGLE:
+            cancel_pulse(i);
+            set_relay(i, !get_relay(i));
+            break;
+        case LINK_PULSE:
+            start_pulse(i, command.pulseMs);
+            break;
+        default:
+            Serial.printf("ESP-NOW: ignoring unknown action %d\n", command.action);
+            return;
+        }
+    }
+}
+
+// Applies commands from the controller and reports relay state + sensor
+// reading: every LINK_STATUS_INTERVAL_MS, and right after any relay change.
+void link_task(void *parameter)
+{
+    uint32_t lastStatus = 0;
+    for (;;)
+    {
+        LinkCommand command;
+        bool changed = false;
+        if (linkReceiveCommand(&command, 50))
+        {
+            apply_link_command(command);
+            changed = true; // reply even if nothing changed, so the controller gets an answer
+        }
+        changed |= ulTaskNotifyTake(pdTRUE, 0) > 0;
+
+        if (changed || millis() - lastStatus >= LINK_STATUS_INTERVAL_MS)
+        {
+            linkSendStatus(RELAY_COUNT, relay_mask());
+            lastStatus = millis();
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // HTTP handlers
 // ---------------------------------------------------------------------------
 
@@ -277,6 +369,36 @@ void postRelays()
     send_all_relays();
 }
 
+void add_sensor_object(JsonObject obj, bool ok, float temperature, float humidity, uint32_t ageMs)
+{
+    obj["ok"] = ok;
+    if (ok)
+    {
+        obj["temperature"] = serialized(String(temperature, 1));
+        obj["humidity"] = serialized(String(humidity, 1));
+    }
+    obj["age_ms"] = ageMs;
+}
+
+// GET /sensor  this board's DHT22 and the controller's, as last reported over ESP-NOW
+void getSensor()
+{
+    jsonDocument.clear();
+    SensorReading local = sensorRead();
+    add_sensor_object(jsonDocument.createNestedObject("local"), local.ok, local.temperatureC, local.humidity, local.ageMs);
+
+    PeerStatus peer = linkPeerStatus();
+    JsonObject controller = jsonDocument.createNestedObject("controller");
+    controller["online"] = peer.online;
+    if (peer.count > 0)
+    {
+        add_sensor_object(controller, peer.sensorOk, peer.temperatureC, peer.humidity, peer.ageMs);
+    }
+
+    serializeJson(jsonDocument, buffer);
+    server.send(200, "application/json", buffer);
+}
+
 void notFound()
 {
     send_error(404, "not found");
@@ -288,6 +410,7 @@ void setup_routing()
     server.on("/relays", HTTP_POST, postRelays);
     server.on("/relay", HTTP_GET, getRelay);
     server.on("/relay", HTTP_POST, postRelay);
+    server.on("/sensor", HTTP_GET, getSensor);
     server.onNotFound(notFound);
 
     server.begin();
@@ -331,6 +454,11 @@ void setup_task()
         NULL,
         1,
         NULL);
+
+    if (linkBegin(peerMac, espnowKey))
+    {
+        xTaskCreatePinnedToCore(link_task, "ESP-NOW link", 4096, NULL, 2, &linkTaskHandle, 1);
+    }
 }
 
 void setup()
@@ -345,6 +473,8 @@ void setup()
     setup_relays();
     pinMode(PIN_LED, OUTPUT);
     digitalWrite(PIN_LED, LOW);
+
+    sensorBegin(PIN_SENSOR);
 
     WiFi.mode(WIFI_STA);
     WiFi.begin(ssid, password);

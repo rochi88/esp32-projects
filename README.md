@@ -38,12 +38,15 @@ esp32-projects/
 | --- | --- | --- |
 | [rest_api_server](arduino_freeRTOS/rest_api_server/) | JSON API for sensor values and LED control ([README](arduino_freeRTOS/rest_api_server/README.md)) | `/temperature`, `/humidity`, `/data`, `/led` |
 | [rest_api_server_and_firebase_logging](arduino_freeRTOS/rest_api_server_and_firebase_logging/) | Same API plus an HTTPS client (`WiFiClientSecure` + `HTTPClient`); currently calls a TLS test endpoint, and the Firebase upload is still to do ([README](arduino_freeRTOS/rest_api_server_and_firebase_logging/README.md)) | `/temperature`, `/humidity`, `/data`, `/led` |
-| [rest_api_sms_server](arduino_freeRTOS/rest_api_sms_server/) | JSON API on a SIM800 board; sends SMS via TinyGSM ([README](arduino_freeRTOS/rest_api_sms_server/README.md)) | `/data` |
+| [rest_api_sms_server](arduino_freeRTOS/rest_api_sms_server/) | JSON API on a SIM800 board; sends SMS via TinyGSM. Also the ESP-NOW controller for `relay_board_api_server` (relay control, DHT22 temperature/humidity rules, SMS alerts) and for weather nodes (ID → location registry, NH3 and offline alerts) ([README](arduino_freeRTOS/rest_api_sms_server/README.md)) | `/data`, `/status`, `/relays`, `/relay`, `/sensors`, `/rules`, `/rule`, `/alerts`, `/nodes`, `/node` |
 | [api_webserver_esp32c3_supermini](arduino_freeRTOS/api_webserver_esp32c3_supermini/) | DS18B20 JSON API for the ESP32-C3 SuperMini | `/`, `/temperature`, `/humidity`, `/data`, `/led` |
 | [api_webserver_esp32c3_supermini_onboard](arduino_freeRTOS/api_webserver_esp32c3_supermini_onboard/) | No external sensor: reports the chip's internal temperature (`temperatureRead()`) | `/`, `/data`, `/led` |
 | [dht22_webserver](arduino_freeRTOS/dht22_webserver/) | DHT22 web page as a FreeRTOS task | `/` |
 | [BasicOTA](arduino_freeRTOS/BasicOTA/) | Template for over-the-air updates (`OTA.h`). Wi-Fi credentials come from `credentials.h` | n/a |
-| [relay_board_api_server](arduino_freeRTOS/relay_board_api_server/) | 4-channel relay board over a JSON REST API on port 80, with a Makefile for compile/flash/monitor/backup ([README](arduino_freeRTOS/relay_board_api_server/README.md)) | `/relays`, `/relay` |
+| [esp32c3_supermini_weather_node](arduino_freeRTOS/esp32c3_supermini_weather_node/) | ESP32-C3 SuperMini sensor node: DHT22 + MQ-137 NH3, sends readings over ESP-NOW to `rest_api_sms_server`. No WiFi needed: it finds the SMS board by broadcast. Identified by its factory MAC, which the SMS board maps to a location ([README](arduino_freeRTOS/esp32c3_supermini_weather_node/README.md)) | none (ESP-NOW only) |
+| [relay_board_api_server](arduino_freeRTOS/relay_board_api_server/) | 4-channel relay board over a JSON REST API on port 80, with a DHT22 and a Makefile for compile/flash/monitor/backup. Takes commands from `rest_api_sms_server` over ESP-NOW ([README](arduino_freeRTOS/relay_board_api_server/README.md)) | `/relays`, `/relay`, `/sensor` |
+
+`relay_board_api_server`, `rest_api_sms_server` and `esp32c3_supermini_weather_node` work together over ESP-NOW. **[espnow_relay_sms.md](arduino_freeRTOS/espnow_relay_sms.md)** covers the relay board link: wiring, pairing, rules, alerts, failure behaviour and troubleshooting. The weather node's README covers nodes, IDs and locations. Files used by more than one of them live in [arduino_freeRTOS/shared/](arduino_freeRTOS/shared/README.md).
 
 ### `zephyr/`
 
@@ -70,7 +73,7 @@ arduino-cli compile --fqbn esp32:esp32:esp32 arduino_freeRTOS/rest_api_server
 arduino-cli upload  --fqbn esp32:esp32:esp32 -p /dev/ttyUSB0 arduino_freeRTOS/rest_api_server
 ```
 
-`relay_board_api_server` wraps this in a Makefile: `make help`, `make compile`, `make flash`, `make monitor`, `make backup`.
+`relay_board_api_server`, `rest_api_sms_server` and `esp32c3_supermini_weather_node` wrap this in a Makefile: `make help`, `make setup-env`, `make compile`, `make flash`, `make monitor`, `make backup`.
 
 ### Zephyr projects
 

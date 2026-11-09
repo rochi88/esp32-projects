@@ -21,7 +21,7 @@ JSON := -H 'Content-Type: application/json'
 ESPTOOL ?= $(shell command -v esptool 2>/dev/null || ls -d $(HOME)/.arduino15/packages/esp32/tools/esptool_py/*/esptool 2>/dev/null | sort -V | tail -1)
 
 .PHONY: help setup-env check-env compile deploy deploy-clean monitor flash flash-id backup erase clean \
-        status relay relay-on relay-off relay-toggle relay-pulse all-on all-off all-toggle
+        status relay relay-on relay-off relay-toggle relay-pulse all-on all-off all-toggle sensor check-shared
 
 help:
 	@echo "Setup:"
@@ -52,6 +52,9 @@ help:
 	@echo "  make all-on         turn all relays on"
 	@echo "  make all-off        turn all relays off"
 	@echo "  make all-toggle     toggle all relays"
+	@echo "  make sensor         GET /sensor -- this board's DHT22 + the SMS board's"
+	@echo ""
+	@echo "  make check-shared   check the shared files match arduino_freeRTOS/shared/"
 	@echo ""
 	@echo "  make clean          remove build/"
 	@echo ""
@@ -116,7 +119,13 @@ all-off:
 all-toggle:
 	$(CURL) -X POST http://$(IP)/relays $(JSON) -d '{"state": "toggle"}'
 
+sensor:
+	$(CURL) http://$(IP)/sensor
+
 # ---- housekeeping -------------------------------------------------------------
+
+check-shared:
+	../shared/sync.sh --check
 
 clean:
 	rm -rf build
