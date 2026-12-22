@@ -1,0 +1,155 @@
+menu "Person Watcher"
+
+    menu "Wi-Fi"
+        config WATCH_WIFI_SSID
+            string "Wi-Fi SSID (empty = start own access point)"
+            default ""
+        config WATCH_WIFI_PASSWORD
+            string "Wi-Fi password"
+            default ""
+        config WATCH_AP_SSID
+            string "Fallback access point SSID"
+            default "esp32s3-watcher"
+        config WATCH_AP_PASSWORD
+            string "Fallback access point password (8+ chars)"
+            default "watch1234"
+        config WATCH_TZ
+            string "POSIX timezone for alert timestamps"
+            default "<+06>-6"
+            help
+                Default is Bangladesh (UTC+6). Example for UTC: "UTC0".
+    endmenu
+
+    menu "Detection"
+        config WATCH_THRESHOLD_PCT
+            int "Person score threshold (percent)"
+            range 1 99
+            default 65
+        config WATCH_CONFIRM_FRAMES
+            int "Consecutive frames to confirm (or clear) a person"
+            range 1 20
+            default 3
+        config WATCH_COOLDOWN_S
+            int "Minimum seconds between alerts"
+            range 0 3600
+            default 30
+        config WATCH_ARMED_AT_BOOT
+            bool "Alerts enabled at boot"
+            default y
+    endmenu
+
+    menu "Radar (5.8 GHz motion sensor)"
+        config WATCH_RADAR_GPIO
+            int "Radar OUT GPIO (-1 = no radar, always infer)"
+            range -1 48
+            default 14
+        config WATCH_RADAR_ACTIVE_HIGH
+            bool "Radar output is high on motion"
+            default y
+        config WATCH_RADAR_REQUIRED
+            bool "Only run the camera AI while the radar sees motion"
+            default y
+        config WATCH_RADAR_HOLD_S
+            int "Keep the AI running this many seconds after the last motion"
+            range 1 600
+            default 10
+    endmenu
+
+    menu "OLED (1.3 inch I2C)"
+        config WATCH_OLED_SDA
+            int "OLED SDA GPIO (-1 = no display)"
+            range -1 48
+            default 41
+        config WATCH_OLED_SCL
+            int "OLED SCL GPIO"
+            range 0 48
+            default 42
+        config WATCH_OLED_ADDR
+            hex "OLED I2C address"
+            default 0x3C
+        config WATCH_OLED_COL_OFFSET
+            int "Column offset (2 for SH1106 1.3 inch, 0 for SSD1306)"
+            range 0 4
+            default 2
+        config WATCH_OLED_FLIP
+            bool "Rotate display 180 degrees"
+            default n
+    endmenu
+
+    menu "Alerts"
+        config WATCH_LED_GPIO
+            int "Alert LED GPIO (-1 = none)"
+            range -1 48
+            default 2
+        config WATCH_WEBHOOK_URL
+            string "Webhook URL (empty = none), e.g. https://ntfy.sh/my-topic"
+            default ""
+        choice WATCH_WEBHOOK_FORMAT
+            prompt "Webhook body"
+            default WATCH_WEBHOOK_JPEG
+            config WATCH_WEBHOOK_JPEG
+                bool "JPEG snapshot (ntfy-compatible attachment)"
+            config WATCH_WEBHOOK_JSON
+                bool "JSON summary"
+        endchoice
+    endmenu
+
+    menu "Camera pins"
+        comment "Defaults match the common ESP32-S3 N16R8 CAM board (ESP32-S3-EYE pinout)"
+        config WATCH_CAM_PWDN
+            int "PWDN"
+            default -1
+        config WATCH_CAM_RESET
+            int "RESET"
+            default -1
+        config WATCH_CAM_XCLK
+            int "XCLK"
+            default 15
+        config WATCH_CAM_SIOD
+            int "SIOD (SDA)"
+            default 4
+        config WATCH_CAM_SIOC
+            int "SIOC (SCL)"
+            default 5
+        config WATCH_CAM_D7
+            int "Y9 / D7"
+            default 16
+        config WATCH_CAM_D6
+            int "Y8 / D6"
+            default 17
+        config WATCH_CAM_D5
+            int "Y7 / D5"
+            default 18
+        config WATCH_CAM_D4
+            int "Y6 / D4"
+            default 12
+        config WATCH_CAM_D3
+            int "Y5 / D3"
+            default 10
+        config WATCH_CAM_D2
+            int "Y4 / D2"
+            default 8
+        config WATCH_CAM_D1
+            int "Y3 / D1"
+            default 9
+        config WATCH_CAM_D0
+            int "Y2 / D0"
+            default 11
+        config WATCH_CAM_VSYNC
+            int "VSYNC"
+            default 6
+        config WATCH_CAM_HREF
+            int "HREF"
+            default 7
+        config WATCH_CAM_PCLK
+            int "PCLK"
+            default 13
+        config WATCH_CAM_VFLIP
+            bool "Flip image vertically"
+            default y
+        config WATCH_CAM_HMIRROR
+            bool "Mirror image horizontally"
+            default n
+    endmenu
+
+endmenu
