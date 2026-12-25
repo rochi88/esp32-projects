@@ -8,6 +8,7 @@
 
 #include "../main/gfx.h"
 #include "../main/image_ops.h"
+#include "../main/status_light.h"
 #include "../main/watcher.h"
 
 static int g_failures = 0;
@@ -188,12 +189,53 @@ static void test_canvas(bool render) {
   }
 }
 
+static void test_status_light() {
+  const Rgb off{0, 0, 0}, red{255, 0, 0}, green{0, 255, 0}, blue{0, 0, 255}, cyan{0, 255, 255};
+  LightInput in;
+  CHECK(status_light(in, 0) == (Rgb{255, 255, 255}));  // booting
+
+  // Connecting blips over the camera colour.
+  in.wifi = WifiLight::kConnecting;
+  in.ai_active = true;
+  CHECK(status_light(in, 100) == blue);
+  CHECK(status_light(in, 600) == green);
+
+  // Connected: blue for 2 s, then the camera colour with no blips.
+  in.wifi = WifiLight::kConnected;
+  in.wifi_since_ms = 10000;
+  CHECK(status_light(in, 11999) == blue);
+  CHECK(status_light(in, 12000) == green);
+  CHECK(status_light(in, 15000) == green);
+  in.streaming = true;
+  CHECK(status_light(in, 15000) == cyan);
+
+  // Idle heartbeat.
+  in.streaming = in.ai_active = false;
+  CHECK(status_light(in, 15000) == blue);
+  CHECK(status_light(in, 15100) == off);
+
+  // A person outranks Wi-Fi: blinking when armed, steady when disarmed.
+  in.present = true;
+  in.wifi = WifiLight::kAccessPoint;
+  CHECK(status_light(in, 0) == red);
+  CHECK(status_light(in, 200) == off);
+  in.armed = false;
+  CHECK(status_light(in, 200) == red);
+
+  in.fault = true;
+  CHECK(status_light(in, 0) == (Rgb{255, 0, 255}));
+
+  CHECK(dim(Rgb{255, 90, 0}, 10) == (Rgb{25, 9, 0}));
+  CHECK(dim(Rgb{255, 90, 0}, 1) == (Rgb{2, 1, 0}));
+}
+
 int main(int argc, char** argv) {
   const bool render = argc > 1 && std::strcmp(argv[1], "--render") == 0;
   test_gray_conversion();
   test_watcher_radar_gate();
   test_watcher_alerts();
   test_canvas(render);
+  test_status_light();
   if (g_failures) {
     std::printf("%d check(s) failed\n", g_failures);
     return 1;

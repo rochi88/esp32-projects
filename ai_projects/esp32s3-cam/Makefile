@@ -16,7 +16,7 @@ help:
 test:
 	@mkdir -p build-host
 	g++ -std=c++17 -Wall -Wextra -O1 -o build-host/host_test \
-	  test/host_test.cc main/image_ops.cc main/watcher.cc main/gfx.cc
+	  test/host_test.cc main/image_ops.cc main/watcher.cc main/gfx.cc main/status_light.cc
 	./build-host/host_test
 
 build:

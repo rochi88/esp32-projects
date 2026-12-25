@@ -9,6 +9,7 @@ enum class NetMode : uint8_t { kOff, kConnecting, kStation, kAccessPoint };
 
 struct AppState {
   std::atomic<bool> armed{true};        // alerts enabled (toggle from web UI)
+  std::atomic<bool> fault{false};       // startup failed, about to restart
   std::atomic<bool> radar{false};       // radar output right now
   std::atomic<bool> active{false};      // AI running (radar recently saw motion)
   std::atomic<bool> present{false};     // person confirmed in view

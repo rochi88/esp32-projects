@@ -76,6 +76,22 @@ menu "Person Watcher"
             default n
     endmenu
 
+    menu "On-board RGB LED (WS2812)"
+        config WATCH_RGB_GPIO
+            int "RGB LED GPIO (-1 = none)"
+            range -1 48
+            default 48
+        config WATCH_RGB_BRIGHTNESS_PCT
+            int "Brightness (percent)"
+            range 1 100
+            default 10
+            help
+                Keep it low: a bright LED next to the lens can tint dark scenes.
+        config WATCH_RGB_ORDER_RGB
+            bool "LED takes red first (enable if red and green are swapped)"
+            default n
+    endmenu
+
     menu "Alerts"
         config WATCH_LED_GPIO
             int "Alert LED GPIO (-1 = none)"

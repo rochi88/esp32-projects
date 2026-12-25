@@ -36,6 +36,7 @@ on the OLED. No cloud is needed for the AI; it all runs on the ESP32-S3.
 | OLED SDA | **GPIO 41** | `WATCH_OLED_SDA` |
 | OLED SCL | **GPIO 42** | `WATCH_OLED_SCL` |
 | (on-board LED) | GPIO 2 | `WATCH_LED_GPIO` |
+| (on-board RGB LED, WS2812) | GPIO 48 | `WATCH_RGB_GPIO` |
 
 These GPIOs are unused by the camera (4–18) and the octal PSRAM (35–37). If
 your board labels differ, change the pins in `idf.py menuconfig` → *Person
@@ -80,10 +81,33 @@ policy, OLED canvas) with only `g++`.
 - **OLED:** left side shows status (`WATCH ARM`, radar, person score bar,
   alert count, fps, IP). Right side shows what the AI sees, as a dithered
   64×64 thumbnail. `zzz` means the AI is asleep waiting for radar motion.
+- **RGB LED:** shows camera and Wi-Fi activity, see [below](#rgb-status-led).
 - **Phone alerts:** set the webhook URL to `https://ntfy.sh/<some-unguessable-topic>`
   and subscribe to that topic in the ntfy app. Each alert arrives with the
   snapshot attached. Choose the *JSON summary* body instead to feed Home
   Assistant, Node-RED or your own server.
+
+### RGB status LED
+
+The steady colour is the camera, and short blips on top are Wi-Fi, so both show
+at once. Rows are in priority order.
+
+| LED | Meaning |
+|---|---|
+| Magenta, slow blink | Camera or AI model failed to start; restarts after 10 s |
+| Red, fast blink | Person in view, armed |
+| Red, steady | Person in view, disarmed |
+| White, steady | Booting |
+| Blue blip every second | Wi-Fi connecting or reconnecting |
+| Orange blip every 2 s | Running its own access point |
+| Blue, steady for 2 s | Wi-Fi just connected |
+| Cyan, steady | Someone is watching the live stream |
+| Green, steady | AI running (radar saw motion) |
+| Off, faint blue blip every 5 s | Idle, Wi-Fi connected |
+
+Pin, brightness (default 10 %) and colour order are in menuconfig → *Person
+Watcher* → *On-board RGB LED*. If red and green are swapped, enable the
+red-first option. Set the pin to -1 to turn the LED off.
 
 ### HTTP API
 
@@ -141,10 +165,13 @@ main/
   gfx.cc           1-bit canvas, 5x7 font, Bayer dithering (host-tested)
   sh1106.cc        OLED driver
   radar.cc         radar GPIO
+  status_light.cc  RGB LED colours and blink patterns (host-tested)
+  rgb_led.cc       WS2812 driver and LED task
   events.cc        PSRAM ring of alert snapshots + latest stream frame
   web.cc           web UI + JSON + MJPEG stream
   net.cc           Wi-Fi STA / fallback AP, SNTP
   notifier.cc      webhook sender task
 model/person_detect.tflite
 test/host_test.cc
+docs/roadmap.md    planned, not built yet: radar toggle, ESP-NOW alerts
 ```

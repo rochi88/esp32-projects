@@ -26,6 +26,7 @@
 #include "notifier.h"
 #include "nvs_flash.h"
 #include "radar.h"
+#include "rgb_led.h"
 #include "sdkconfig.h"
 #include "sh1106.h"
 #include "watcher.h"
@@ -259,6 +260,7 @@ void display_task(void*) {
 
 void fatal(const char* what) {
   ESP_LOGE(TAG, "%s - restarting in 10 s", what);
+  g_state.fault = true;
   if (oled_ok()) {
     Canvas c;
     c.clear();
@@ -283,6 +285,7 @@ extern "C" void app_main() {
 
   g_state.armed = kArmedAtBoot;
   led_init();
+  rgb_led_start();
   radar_init();
 
   if (oled_init() == ESP_OK) {
