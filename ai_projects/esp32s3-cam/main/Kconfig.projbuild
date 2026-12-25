@@ -7,6 +7,14 @@ menu "Person Watcher"
         config WATCH_WIFI_PASSWORD
             string "Wi-Fi password"
             default ""
+        config WATCH_WIFI_FALLBACK_S
+            int "Open the fallback access point after this many seconds offline"
+            range 5 3600
+            default 30
+            help
+                Only used when a Wi-Fi SSID is set. The router is retried every
+                60 s while nobody is connected to the access point, which
+                closes once the router is back.
         config WATCH_AP_SSID
             string "Fallback access point SSID"
             default "esp32s3-watcher"
